@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Money Muling Detection Engine</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <!-- Google Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #0f172a, #1e293b);
+            color: #fff;
+            padding: 40px;
+        }
+
+        h1 {
+            font-size: 32px;
+            margin-bottom: 10px;
+        }
+
+        p.subtitle {
+            color: #94a3b8;
+            margin-bottom: 40px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: auto;
+        }
+
+        .upload-card {
+            background: rgba(255,255,255,0.05);
+            padding: 30px;
+            border-radius: 16px;
+            border: 1px solid rgba(255,255,255,0.1);
+            margin-bottom: 40px;
+        }
+
+        input[type="file"] {
+            margin-bottom: 20px;
+            color: white;
+        }
+
+        button {
+            padding: 12px 24px;
+            background: #ef4444;
+            border: none;
+            border-radius: 8px;
+            color: white;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        button:hover {
+            background: #dc2626;
+        }
+
+        .cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 20px;
+            margin-bottom: 40px;
+        }
+
+        .card {
+            background: rgba(255,255,255,0.05);
+            padding: 20px;
+            border-radius: 14px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .card h3 {
+            font-size: 14px;
+            color: #94a3b8;
+        }
+
+        .card h2 {
+            font-size: 28px;
+            margin-top: 10px;
+        }
+
+        #graph-container {
+            height: 500px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 16px;
+            border: 1px solid rgba(255,255,255,0.1);
+            margin-bottom: 40px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: rgba(255,255,255,0.05);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        th, td {
+            padding: 14px;
+            text-align: left;
+            font-size: 14px;
+        }
+
+        th {
+            background: rgba(255,255,255,0.08);
+        }
+
+        tr:nth-child(even) {
+            background: rgba(255,255,255,0.03);
+        }
+
+        .loader {
+            display: none;
+            margin-top: 20px;
+            color: #facc15;
+        }
+
+        .download-btn {
+            margin-top: 20px;
+            background: #22c55e;
+        }
+
+        .download-btn:hover {
+            background: #16a34a;
+        }
+
+        .highlight-risk {
+            color: #ef4444;
+            font-weight: 700;
+        }
+
+    </style>
+</head>
+<body>
+
+<div class="container">
+
+    <h1>💰 Financial Forensics Engine</h1>
+    <p class="subtitle">Graph-Based Money Muling Detection System</p>
+
+    <div class="upload-card">
+        <h2>Upload Transaction CSV</h2>
+        <input type="file" id="csvFile" accept=".csv">
+        <br>
+        <button onclick="uploadFile()">Run Detection</button>
+        <div class="loader" id="loader">Processing transactions...</div>
+    </div>
+
+    <div class="cards">
+        <div class="card">
+            <h3>Total Accounts</h3>
+            <h2 id="totalAccounts">0</h2>
+        </div>
+        <div class="card">
+            <h3>Suspicious Accounts</h3>
+            <h2 id="suspiciousCount" class="highlight-risk">0</h2>
+        </div>
+        <div class="card">
+            <h3>Fraud Rings Detected</h3>
+            <h2 id="ringCount">0</h2>
+        </div>
+        <div class="card">
+            <h3>Processing Time (sec)</h3>
+            <h2 id="processingTime">0</h2>
+        </div>
+    </div>
+
+    <div id="graph-container">
+        <!-- D3 Graph Will Render Here -->
+    </div>
+
+    <h2>Fraud Ring Summary</h2>
+    <table id="ringTable">
+        <thead>
+        <tr>
+            <th>Ring ID</th>
+            <th>Pattern Type</th>
+            <th>Member Count</th>
+            <th>Risk Score</th>
+            <th>Member Accounts</th>
+        </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+
+    <button class="download-btn" onclick="downloadJSON()">Download JSON Report</button>
+
+</div>
+
+<script>
+let detectionResult = null;
+
+async function uploadFile() {
+    const fileInput = document.getElementById('csvFile');
+    const loader = document.getElementById('loader');
+
+    if (!fileInput.files.length) {
+        alert("Please select a CSV file.");
+        return;
+    }
+
+    loader.style.display = "block";
+
+    const formData = new FormData();
+    formData.append("file", fileInput.files[0]);
+
+    const response = await fetch("http://127.0.0.1:8000/detect", {
+        method: "POST",
+        body: formData
+    });
+
+    detectionResult = await response.json();
+    loader.style.display = "none";
+
+    updateDashboard(detectionResult);
+}
+
+function updateDashboard(data) {
+    document.getElementById("totalAccounts").innerText = data.summary.total_accounts_analyzed;
+    document.getElementById("suspiciousCount").innerText = data.summary.suspicious_accounts_flagged;
+    document.getElementById("ringCount").innerText = data.summary.fraud_rings_detected;
+    document.getElementById("processingTime").innerText = data.summary.processing_time_seconds;
+
+    const tbody = document.querySelector("#ringTable tbody");
+    tbody.innerHTML = "";
+
+    data.fraud_rings.forEach(ring => {
+        const row = `
+            <tr>
+                <td>${ring.ring_id}</td>
+                <td>${ring.pattern_type}</td>
+                <td>${ring.member_accounts.length}</td>
+                <td>${ring.risk_score}</td>
+                <td>${ring.member_accounts.join(", ")}</td>
+            </tr>
+        `;
+        tbody.innerHTML += row;
+    });
+}
+
+function downloadJSON() {
+    if (!detectionResult) {
+        alert("No results to download.");
+        return;
+    }
+
+    const blob = new Blob([JSON.stringify(detectionResult, null, 2)], {
+        type: "application/json"
+    });
+
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "money_muling_report.json";
+    a.click();
+}
+</script>
+
+</body>
+</html>
